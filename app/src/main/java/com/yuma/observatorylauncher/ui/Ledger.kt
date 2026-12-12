@@ -1,5 +1,6 @@
 package com.yuma.observatorylauncher.ui
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -98,6 +99,7 @@ fun AppRow(
                 .combinedClickable(
                     interactionSource = interaction,
                     indication = PressIndication.Row,
+                    role = Role.Button,
                     onClick = onClick,
                     onLongClick = onLongClick,
                 )
@@ -121,7 +123,8 @@ fun AppRow(
                 if (icon != null) {
                     Image(
                         bitmap = icon,
-                        contentDescription = null,
+                        // 名を書かない設定では像だけが残る。読み上げの手掛かりを像に持たせる。
+                        contentDescription = if (display.showLabels) null else label,
                         modifier = Modifier.size(iconSize).notificationMark(badged),
                     )
                 } else if (fallbackLabel != null) {
@@ -363,6 +366,7 @@ fun IconCluster(
                     .combinedClickable(
                         interactionSource = interaction,
                         indication = PressIndication.Item,
+                        role = Role.Button,
                         onClick = item.onClick,
                         onLongClick = item.onLongClick,
                     ),
@@ -371,7 +375,7 @@ fun IconCluster(
                 if (item.icon != null) {
                     Image(
                         bitmap = item.icon,
-                        contentDescription = null,
+                        contentDescription = if (display.showLabels) null else item.label,
                         modifier = Modifier.size(display.iconSize.dp).notificationMark(item.badged),
                     )
                 } else if (item.fallbackLabel != null) {

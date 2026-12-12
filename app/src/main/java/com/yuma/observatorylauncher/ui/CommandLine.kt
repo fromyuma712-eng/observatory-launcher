@@ -67,10 +67,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yuma.observatorylauncher.WebShortcut
 import com.yuma.observatorylauncher.config.LayoutConfig
 import com.yuma.observatorylauncher.data.AppEntry
 import com.yuma.observatorylauncher.data.AppRepository
 import com.yuma.observatorylauncher.data.Reading
+import com.yuma.observatorylauncher.data.Spotlight
 import com.yuma.observatorylauncher.data.Usage
 import com.yuma.observatorylauncher.ui.theme.ObservatoryColors
 import com.yuma.observatorylauncher.ui.theme.ObservatoryDimens
@@ -196,6 +198,110 @@ fun CommandLine(
         haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
         AppRepository.launch(context, entry)
         onDismiss()
+    }
+
+    // ---- 検索行の答え（式・換算・URL／ホームのサイト・設定・ウェブ）-------------------------
+    //
+    // アプリの名前に当たらなくても、打った文字が**式や単位や設定の名前**に読めるなら答える。
+    // 前者（primary）は**アプリより先**——「3*4」と打って答えが欲しい人にアプリを勧めない。
+    // 後者（secondary）はアプリの後ろに並べ、最後は必ずウェブ検索で受ける（行き止まりを作らない）。
+    val copyToClipboard: (String) -> Unit = { text ->
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("result", text))
+        haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+        android.widget.Toast.makeText(context, "コピーしました：$text", android.widget.Toast.LENGTH_SHORT).show()
+    }
+    val openUrl: (String) -> Unit = { url ->
+        haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+        runCatching {
+            context.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+        onDismiss()
+    }
+    val primaryAnswers = remember(query.text) {
+        buildList {
+            val q = query.text
+            if (q.isBlank()) return@buildList
+            Spotlight.calculate(q)?.let { result ->
+                add(
+                    SpotAnswer(
+                        key = "calc", glyph = "＝", title = result, value = true,
+                        detail = Spotlight.fold(q) + "　押すとコピー",
+                        run = { copyToClipboard(result) },
+                    )
+                )
+            }
+            Spotlight.convert(q)?.let { c ->
+                add(
+                    SpotAnswer(
+                        key = "conv", glyph = "⇄", title = c.value + " " + c.to, value = true,
+                        detail = c.source + " の換算　押すとコピー",
+                        run = { copyToClipboard(c.value) },
+                    )
+                )
+            }
+            Spotlight.urlOf(q)?.let { url ->
+                add(
+                    SpotAnswer(
+                        key = "url", glyph = "↗", title = q.trim(),
+                        detail = "ブラウザで開く",
+                        run = { openUrl(url) },
+                    )
+                )
+            }
+        }
+    }
+    val secondaryAnswers = remember(query.text, config.sites) {
+        buildList {
+            val q = query.text
+            if (q.isBlank()) return@buildList
+            val matcher = Reading.matcher(q, 0)
+            config.sites.filter { matcher.score(it.title) != null }.take(3).forEach { site ->
+                add(
+                    SpotAnswer(
+                        key = "site:" + site.id, glyph = "↗", title = site.title,
+                        detail = "ホームに置いたサイト",
+                        run = {
+                            haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                            WebShortcut.open(context, site)
+                            onDismiss()
+                        },
+                    )
+                )
+            }
+            Spotlight.settings(q).forEach { entry ->
+                add(
+                    SpotAnswer(
+                        key = "set:" + entry.action, glyph = "⚙", title = entry.title,
+                        detail = "端末の設定を開く",
+                        run = {
+                            haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                            val intent = android.content.Intent(entry.action)
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            runCatching { context.startActivity(intent) }.onFailure {
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(android.provider.Settings.ACTION_SETTINGS)
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
+                            onDismiss()
+                        },
+                    )
+                )
+            }
+            add(
+                SpotAnswer(
+                    key = "web", glyph = "⌕", title = "「${q.trim()}」をウェブで検索",
+                    detail = "ブラウザで開く",
+                    run = { openUrl(Spotlight.webSearchUrl(q)) },
+                )
+            )
+        }
     }
 
     // 立ち上がりは**配置をやり直さずに**動かす。
@@ -345,10 +451,12 @@ fun CommandLine(
                 ) {
                     // reverseLayout なので、先に宣言した item ほど下＝指に近い位置に出る。
                     if (searching) {
+                        // reverseLayout：先に宣言したものほど下（指とキーボードに近い）。
+                        items(primaryAnswers, key = { "a:" + it.key }) { AnswerRow(it, config.display.iconSize) }
                         if (results.isEmpty() && !privateMatched && privateResults.isEmpty()) {
                             item(key = "empty") {
                                 ObservatoryText(
-                                    text = "該当なし",
+                                    text = "該当するアプリなし",
                                     color = ObservatoryColors.Muted,
                                     size = ObservatoryType.Body,
                                     modifier = Modifier
@@ -399,6 +507,7 @@ fun CommandLine(
                                 ),
                             )
                         }
+                        items(secondaryAnswers, key = { "a:" + it.key }) { AnswerRow(it, config.display.iconSize) }
                     } else {
                         // 眺める面。群ごとにまとめ、宣言の先頭が最下段＝指に最も近い。
                         // よく使う（ホーム以外）。**一番下＝検索行のすぐ上**に置く。
@@ -705,7 +814,7 @@ fun CommandLine(
                             // 開いた時点で自明で、件数は打ち始めれば消える数字である。
                             // 自明なものは、小さく薄く置いてよい（本人指示・2026/9/1）。
                             ObservatoryText(
-                                text = "絞り込む",
+                                text = "アプリ・計算・設定・ウェブ",
                                 color = ObservatoryColors.Faint,
                                 size = ObservatoryType.Body,
                             )
@@ -724,8 +833,13 @@ fun CommandLine(
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                             keyboardActions = KeyboardActions(
                                 onGo = {
-                                    (results.firstOrNull() ?: privateResults.firstOrNull())
-                                        ?.let { launch(it) }
+                                    // 式・換算・URL の答えが先、次にアプリ、無ければ残りの答え（最後はウェブ）。
+                                    val app = results.firstOrNull() ?: privateResults.firstOrNull()
+                                    when {
+                                        primaryAnswers.isNotEmpty() -> primaryAnswers.first().run()
+                                        app != null -> launch(app)
+                                        else -> secondaryAnswers.firstOrNull()?.run()
+                                    }
                                 }
                             ),
                             modifier = Modifier

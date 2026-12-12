@@ -1,5 +1,6 @@
 package com.yuma.observatorylauncher.ui
 
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
@@ -231,6 +232,8 @@ internal fun ReorderableIconGrid(
                             .offset { position().let { IntOffset(it.x.roundToInt(), it.y.roundToInt()) } }
                             .zIndex(if (isDragged) 1f else 0f)
                             .width(cell)
+                            // 並べ替えの間も、像と名を一つの対象として読ませる。
+                            .semantics(mergeDescendants = true) {}
                             .graphicsLayer {
                                 val s = 1f + 0.12f * lift - 0.06f * press
                                 scaleX = s
@@ -243,7 +246,7 @@ internal fun ReorderableIconGrid(
                             if (item.icon != null) {
                                 Image(
                                     bitmap = item.icon,
-                                    contentDescription = null,
+                                    contentDescription = if (display.showLabels) null else item.label,
                                     modifier = Modifier.size(display.iconSize.dp).notificationMark(item.badged),
                                 )
                             } else if (item.fallbackLabel != null) {

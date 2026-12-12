@@ -1,5 +1,8 @@
 package com.yuma.observatorylauncher.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -173,29 +176,13 @@ internal fun Header(
             Beacon()
         }
         if (menuOpen) {
-            ActionStrip(
-                actions = listOf(
-                    LedgerAction(
-                        if (editorMode) "編集モードを終える" else "編集モードに入る",
-                        commands.toggleEditor,
-                    ),
-                    LedgerAction("情報を追加", commands.addInfo),
-                    LedgerAction("ウィジェットを追加", commands.addWidget),
-                    LedgerAction("サイト・HTMLを追加", commands.addSite),
-                    LedgerAction("新しいホームページを追加", commands.addPage),
-                    LedgerAction("アイコンの大きさ：${display.iconSize}", commands.cycleIconSize),
-                    LedgerAction(
-                        if (display.showLabels) "アプリ名：表示" else "アプリ名：非表示",
-                        commands.toggleLabels,
-                    ),
-                    LedgerAction(
-                        if (display.monoIcons) "アイコン：単色" else "アイコン：原色",
-                        commands.toggleIconTone,
-                    ),
-                    LedgerAction("控えを書き出す", commands.exportBackup),
-                    LedgerAction("控えから戻す", commands.importBackup),
-                    LedgerAction("閉じる", commands.close),
-                )
+            EditPanel(
+                display = display,
+                generations = generations,
+                pageCount = pageCount,
+                commands = commands,
+                editorMode = editorMode,
+                closable = true,
             )
         }
         // 済んだこと・断ったことを字で残す。黙って終わらせない。
@@ -258,7 +245,7 @@ internal fun EditorBar(
             )
             Spacer(modifier = Modifier.width(10.dp))
             ObservatoryText(
-                text = "編集モード — 押すと操作、引くと並べ替え",
+                text = "編集中 — 押して操作、引いて並べ替え",
                 color = ObservatoryColors.EmberText,
                 size = ObservatoryType.Note,
             )
@@ -269,6 +256,7 @@ internal fun EditorBar(
                     .combinedClickable(
                         interactionSource = interaction,
                         indication = PressIndication.Row,
+                        role = Role.Button,
                         onClick = commands.toggleEditor,
                     )
                     .padding(start = 12.dp),
@@ -282,36 +270,11 @@ internal fun EditorBar(
                 )
             }
         }
-        ActionStrip(
-            actions = buildList {
-                add(LedgerAction("情報を追加", commands.addInfo))
-                add(LedgerAction("ウィジェットを追加", commands.addWidget))
-                add(LedgerAction("サイト・HTMLを追加", commands.addSite))
-                add(LedgerAction("節を追加", commands.addSection))
-                add(LedgerAction("ページを追加", commands.addPage))
-                // 足したものは畳めること。中身は前のページへ移すので消えない。
-                if (pageCount > 1) {
-                    add(LedgerAction("このページを削除", commands.removePage))
-                }
-                add(LedgerAction("アイコンの大きさ：${display.iconSize}", commands.cycleIconSize))
-                add(
-                    LedgerAction(
-                        if (display.showLabels) "アプリ名：表示" else "アプリ名：非表示",
-                        commands.toggleLabels,
-                    )
-                )
-                add(
-                    LedgerAction(
-                        if (display.monoIcons) "アイコン：単色" else "アイコン：原色",
-                        commands.toggleIconTone,
-                    )
-                )
-                if (generations > 0) {
-                    add(LedgerAction("元に戻す($generations)", commands.rollback))
-                }
-                add(LedgerAction("控えを書き出す", commands.exportBackup))
-                add(LedgerAction("控えから戻す", commands.importBackup))
-            },
+        EditPanel(
+            display = display,
+            generations = generations,
+            pageCount = pageCount,
+            commands = commands,
         )
     }
 }
@@ -381,6 +344,7 @@ internal fun PageNavigator(
                     .combinedClickable(
                         interactionSource = interaction,
                         indication = PressIndication.Row,
+                        role = Role.Button,
                         enabled = at != page,
                         // 隣へ移るのが常なので、前後の指示をそのまま使う。
                         // 二枚を超える面は今のところ想定していない。
@@ -390,6 +354,8 @@ internal fun PageNavigator(
             ) {
                 Box(
                     modifier = Modifier
+                        // 点だけで名が無い。何枚目かを読み上げに載せる（親のクリックへ併合される）。
+                        .semantics { contentDescription = "ページ ${at + 1} / $count" }
                         .size(if (at == page) 7.dp else 5.dp)
                         .background(
                             if (at == page) ObservatoryColors.Paper else ObservatoryColors.Line
@@ -436,6 +402,7 @@ internal fun CommandBar(
                 .combinedClickable(
                     interactionSource = barInteraction,
                     indication = PressIndication.Row,
+                    role = Role.Button,
                     onClick = onStartTyping,
                 )
                 .padding(horizontal = ObservatoryDimens.Gutter),

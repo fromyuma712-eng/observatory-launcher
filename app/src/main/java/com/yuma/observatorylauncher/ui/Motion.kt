@@ -20,7 +20,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.yuma.observatorylauncher.data.AppEntry
+import com.yuma.observatorylauncher.config.LayoutConfig
 import com.yuma.observatorylauncher.data.AppRepository
+import com.yuma.observatorylauncher.data.SiteIcon
 import com.yuma.observatorylauncher.ui.theme.ObservatoryMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -86,6 +88,23 @@ fun rememberAppIcon(entry: AppEntry, sizePx: Int): State<ImageBitmap?> {
         state.value = withContext(Dispatchers.Default) {
             AppRepository.icon(context, entry, sizePx, mono)
         }
+    }
+    return state
+}
+
+/**
+ * サイト（URL）の像。**常に識別できる像を返す**——取れるまでは頭文字の円、取れたら
+ * サイト自身の像（[SiteIcon]）へ差し替わる。以前は一律「WEB」の枠で、どのサイトか読めなかった。
+ */
+@Composable
+fun rememberSiteIcon(site: LayoutConfig.Site, sizePx: Int): State<ImageBitmap?> {
+    val context = LocalContext.current
+    val mono = IconTone.mono
+    val state = remember(site.id, site.location, site.title, sizePx, mono) {
+        mutableStateOf<ImageBitmap?>(SiteIcon.placeholder(context, site, sizePx, mono))
+    }
+    LaunchedEffect(site.id, site.location, site.title, sizePx, mono) {
+        state.value = withContext(Dispatchers.IO) { SiteIcon.icon(context, site, sizePx, mono) }
     }
     return state
 }

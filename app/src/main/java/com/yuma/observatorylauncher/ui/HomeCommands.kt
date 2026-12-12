@@ -22,6 +22,14 @@ internal data class HomeCommands(
     val toggleLabels: () -> Unit,
     /** 像を単色⇔原色に切り替える。 */
     val toggleIconTone: () -> Unit = {},
+    /** ホームの予定を出す⇔伏せる（予定の行の長押しと、面の設定から）。 */
+    val toggleAgenda: () -> Unit = {},
+    /** 計器盤の面を並びに含める⇔外す。 */
+    val toggleDashboard: () -> Unit = {},
+    /** 音の面を並びに含める⇔外す。 */
+    val toggleMusic: () -> Unit = {},
+    /** 計器盤の節を出す⇔伏せる（節の題で指す）。 */
+    val toggleDashboardSection: (String) -> Unit = {},
     val addInfo: () -> Unit,
     val addWidget: () -> Unit,
     val addSite: () -> Unit,

@@ -139,7 +139,6 @@ internal fun HomeLedger(
                                     label = item.label,
                                     icon = rememberHomeIcon(item, iconPx),
                                     badged = (item as? HomeItem.App)?.let { it.entry.packageName in badges } == true,
-                                    fallbackLabel = if (item is HomeItem.Site) "WEB" else null,
                                     onClick = {
                                         if (ui.editorMode) {
                                             haptics.performHapticFeedback(
@@ -253,7 +252,6 @@ internal fun HomeLedger(
                             label = item.label,
                             icon = rememberHomeIcon(item, iconPx),
                             badged = (item as? HomeItem.App)?.let { it.entry.packageName in badges } == true,
-                            fallbackLabel = if (item is HomeItem.Site) "WEB" else null,
                             display = config.display,
                             number = number,
                             index = (number - 1).coerceAtLeast(0),

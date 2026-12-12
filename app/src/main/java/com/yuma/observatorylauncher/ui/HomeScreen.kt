@@ -42,6 +42,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -240,6 +241,7 @@ internal fun HomeScreen(
                 .combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
+                    onLongClickLabel = "編集を開く",
                     onClick = { if (ui.menusOpen) ui.clearMenus() },
                     // 地の長押しで編集へ入る。Androidのホームで最も通りの良い作法で、
                     // 時計の操作列を知らなくても辿り着ける。
@@ -283,12 +285,29 @@ internal fun HomeScreen(
         // 指に面が付いてくるので、**どこまで引けば移るか**が見て分かり、途中で引き返せる。
         // 隣の面は先に組んでおく（beyondViewportPageCount）——掃いた瞬間に組み始めると、
         // 計器盤のような重い面で最初の数コマが落ちる。
-        val pageTotal = MusicBoard.page(config.pageCount) - Dashboard.PAGE + 1
-        val pager = rememberPagerState(initialPage = ui.page - Dashboard.PAGE) { pageTotal }
+        //
+        // 計器盤と音の面は設定で外せる（[LayoutConfig.Display.showDashboard]／[LayoutConfig.Display.showMusic]）。
+        // 外した面は**横の並びから消える**。面の同一性（`Dashboard.PAGE` など）は変えず、範囲だけを狭める。
+        val firstPage = if (config.display.showDashboard) Dashboard.PAGE else 0
+        val lastPage = if (config.display.showMusic) {
+            MusicBoard.page(config.pageCount)
+        } else {
+            config.pageCount - 1
+        }
+        val pageTotal = lastPage - firstPage + 1
+        // 先頭の番号が変わると、同じ位置の添字が別の面を指す。状態を作り直して食い違いを残さない。
+        val pager = key(firstPage) {
+            rememberPagerState(initialPage = (ui.page - firstPage).coerceIn(0, pageTotal - 1)) { pageTotal }
+        }
+        // 面を外した直後、今居る面が範囲の外に出ることがある。範囲の端へ寄せる。
+        LaunchedEffect(firstPage, lastPage) {
+            val clamped = ui.page.coerceIn(firstPage, lastPage)
+            if (clamped != ui.page) ui.page = clamped
+        }
         // 止まった面を「今の面」とする。移った手応えを指へ返す。
         LaunchedEffect(pager) {
             snapshotFlow { pager.settledPage }.collect { settled ->
-                val next = settled + Dashboard.PAGE
+                val next = settled + firstPage
                 if (ui.page != next) {
                     ui.page = next
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -296,8 +315,8 @@ internal fun HomeScreen(
             }
         }
         // 外から面が指定されたら（ホームキー・頁の印・頁の追加）、そこへ滑らせる。
-        LaunchedEffect(ui.page, pageTotal) {
-            val target = (ui.page - Dashboard.PAGE).coerceIn(0, pageTotal - 1)
+        LaunchedEffect(ui.page, pageTotal, firstPage) {
+            val target = (ui.page - firstPage).coerceIn(0, pageTotal - 1)
             if (pager.currentPage != target && !pager.isScrollInProgress) {
                 pager.animateScrollToPage(target)
             }
@@ -312,7 +331,7 @@ internal fun HomeScreen(
         ) { index ->
             // この面の番号。**面の中では `ui.page`（止まっている面）ではなくこれを読む**
             // ——滑っている間は二枚が同時に見えており、両方が自分の番号で描かねばならない。
-            val page = index + Dashboard.PAGE
+            val page = index + firstPage
             // この面が画面に見えているか（[LocalPageVisible]）。少しでも覗けば「見えている」。
             val visible by remember(index) {
                 derivedStateOf { abs(pager.currentPage + pager.currentPageOffsetFraction - index) < 0.999f }
@@ -436,6 +455,13 @@ internal fun HomeScreen(
                         },
                         toggleLabels = { onCommit(config.withLabels(!config.display.showLabels)) },
                         toggleIconTone = { onCommit(config.withMonoIcons(!config.display.monoIcons)) },
+                        toggleAgenda = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onCommit(config.withAgenda(!config.display.showAgenda))
+                        },
+                        toggleDashboard = { onCommit(config.withDashboard(!config.display.showDashboard)) },
+                        toggleMusic = { onCommit(config.withMusic(!config.display.showMusic)) },
+                        toggleDashboardSection = { title -> onCommit(config.dashboardSectionToggled(title)) },
                         addInfo = {
                             ui.displayMenu = false
                             ui.infoPickerOpen = true
@@ -565,7 +591,7 @@ internal fun HomeScreen(
                     // 面の頭に、12% の燠火帯と名札を置く。
                     // **三枚とも同じ位置・同じ幅**なので、どの面に居ても
                     // 「同じ道具の中に居る」ことが形で分かる。
-                    val boardCount = musicPage - Dashboard.PAGE + 1
+                    val boardCount = lastPage - firstPage + 1
                     BoardMasthead(
                         name = when {
                             // 面の名は欧文（[Lexicon]）。標語（右）は和文のまま。
@@ -573,7 +599,7 @@ internal fun HomeScreen(
                             isMusic -> Lexicon.SOUND
                             else -> Lexicon.HOME
                         },
-                        index = page - Dashboard.PAGE + 1,
+                        index = page - firstPage + 1,
                         count = boardCount,
                         right = when {
                             isDashboard -> "選ばない"
@@ -590,6 +616,8 @@ internal fun HomeScreen(
                             refreshKey = infoPermissionEpoch,
                             onOpenClock = commands.openClock,
                             onLongPress = commands.toggleMenu,
+                            showAgenda = config.display.showAgenda,
+                            onToggleAgenda = commands.toggleAgenda,
                         )
                     } else if (!isMusic) {
                         Header(
@@ -694,6 +722,7 @@ internal fun HomeScreen(
                             commands = tileCommands,
                             refreshEpoch = infoPermissionEpoch,
                             frictionApps = config.frictionApps,
+                            hiddenSections = config.display.hiddenDashboardSections,
                         )
                     } else if (page == MusicBoard.page(config.pageCount)) {
                         // 音の面。札の仕組みを通さず、音のためだけに手で組む。
@@ -771,7 +800,12 @@ internal fun HomeScreen(
                         onRollback = onRollback,
                         // 縦向きのホームでは、一日の帯と計器の列を台帳の直上（親指の届く帯）に置く。
                         lead = if (instrumentHere && !landscape) {
-                            { HomeHorizon(refreshKey = infoPermissionEpoch) }
+                            {
+                                HomeHorizon(
+                                    refreshKey = infoPermissionEpoch,
+                                    showAgenda = config.display.showAgenda,
+                                )
+                            }
                         } else {
                             null
                         },
@@ -786,11 +820,11 @@ internal fun HomeScreen(
                     // 留める位置が一つに決まらないので、面の中に置いたままにする。
                     if (landscape) {
                         PageNavigator(
-                            page = page - Dashboard.PAGE,
-                            count = MusicBoard.page(config.pageCount) - Dashboard.PAGE + 1,
-                            onPrevious = { if (page > Dashboard.PAGE) ui.page = page - 1 },
+                            page = page - firstPage,
+                            count = lastPage - firstPage + 1,
+                            onPrevious = { if (page > firstPage) ui.page = page - 1 },
                             onNext = {
-                                if (page < MusicBoard.page(config.pageCount)) ui.page = page + 1
+                                if (page < lastPage) ui.page = page + 1
                             },
                         )
                     } else {
@@ -916,7 +950,10 @@ internal fun HomeScreen(
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
                                     verticalArrangement = Arrangement.Center,
                                 ) {
-                                    HomeHorizon(refreshKey = infoPermissionEpoch)
+                                    HomeHorizon(
+                                        refreshKey = infoPermissionEpoch,
+                                        showAgenda = config.display.showAgenda,
+                                    )
                                 }
                             }
                             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -935,14 +972,14 @@ internal fun HomeScreen(
                 pager = pager,
                 // 利用者の頁（ホーム）だけは下に検索行があり、印はその上に在る。
                 lift = { index ->
-                    val at = index + Dashboard.PAGE
+                    val at = index + firstPage
                     if (at != Dashboard.PAGE && at != MusicBoard.page(config.pageCount)) {
                         CommandBarHeight
                     } else {
                         0.dp
                     }
                 },
-                onSelect = { index -> ui.page = index + Dashboard.PAGE },
+                onSelect = { index -> ui.page = index + firstPage },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing),

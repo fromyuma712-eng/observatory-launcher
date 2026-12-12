@@ -203,6 +203,9 @@ internal object Dashboard {
             .filter { it.second.isNotEmpty() }
     }
 
+    /** 伏せる節を選ぶ一覧のために、節の題だけを順に返す。 */
+    fun sectionTitles(hasFriction: Boolean = true): List<String> = sections(hasFriction).map { it.first }
+
     private fun tileFor(kind: String, span: Int): LayoutConfig.InfoTile? {
         if (kind !in DASHBOARD_ONLY) {
             val known = INFO_CATALOG.firstOrNull { it.kind == kind } ?: return null
@@ -235,6 +238,8 @@ internal fun DashboardPage(
     refreshEpoch: Int,
     modifier: Modifier = Modifier,
     frictionApps: Set<String> = emptySet(),
+    /** 伏せる節の題（[LayoutConfig.Display.hiddenDashboardSections]）。 */
+    hiddenSections: Set<String> = emptySet(),
     /**
      * 節を何列に流すか。横向きでは 2。
      *
@@ -243,8 +248,9 @@ internal fun DashboardPage(
      */
     columns: Int = 1,
 ) {
-    val sections = remember(frictionApps.isEmpty()) {
+    val sections = remember(frictionApps.isEmpty(), hiddenSections) {
         Dashboard.sections(hasFriction = frictionApps.isNotEmpty())
+            .filterNot { it.first in hiddenSections }
     }
     @Composable
     fun Sections(part: List<Pair<String, List<LayoutConfig.InfoTile>>>, columnModifier: Modifier) {

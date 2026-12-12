@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    ホーム用ウィジェット：時刻・日付・天気・直近の予定三件。
+    純正ランチャーの上に置いて使う（自作ホームの HomeHeader に相当する部分だけを切り出したもの）。
+    時刻と日付は TextClock に任せる＝更新を待たず毎分正確に進む。
+    天気と予定は GlanceWidgetProvider が詰める。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/glance_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_glance_bg"
+    android:orientation="vertical"
+    android:paddingStart="18dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="18dp"
+    android:paddingBottom="10dp">
+
+    <ImageView
+        android:layout_width="36dp"
+        android:layout_height="2dp"
+        android:background="@color/widget_ember"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextClock
+                android:id="@+id/glance_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/plex_mono_regular"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="@color/widget_paper"
+                android:textSize="46sp" />
+
+            <TextClock
+                android:id="@+id/glance_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="@font/plex_mono_regular"
+                android:format12Hour="yyyy.MM.dd  EEE"
+                android:format24Hour="yyyy.MM.dd  EEE"
+                android:includeFontPadding="false"
+                android:textColor="@color/widget_muted"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/glance_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/plex_sans"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:textColor="@color/widget_paper"
+                android:textSize="34sp" />
+
+            <TextView
+                android:id="@+id/glance_sky"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/plex_sans"
+                android:includeFontPadding="false"
+                android:maxWidth="150dp"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:textColor="@color/widget_paper"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/glance_range"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="@font/plex_mono_regular"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:textColor="@color/widget_muted"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="8dp"
+        android:alpha="0.35"
+        android:background="@color/widget_muted"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:id="@+id/glance_events"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/glance_ev1"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/plex_sans"
+            android:includeFontPadding="false"
+            android:singleLine="true"
+            android:textColor="@color/widget_paper"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/glance_ev2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/plex_sans"
+            android:includeFontPadding="false"
+            android:singleLine="true"
+            android:textColor="@color/widget_paper"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/glance_ev3"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/plex_sans"
+            android:includeFontPadding="false"
+            android:singleLine="true"
+            android:textColor="@color/widget_paper"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/glance_stamp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:fontFamily="@font/plex_mono_regular"
+        android:gravity="end"
+        android:includeFontPadding="false"
+        android:singleLine="true"
+        android:textColor="@color/widget_muted"
+        android:textSize="10sp" />
+</LinearLayout>

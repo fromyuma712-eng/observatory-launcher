@@ -123,6 +123,8 @@ internal fun HomeHero(
     refreshKey: Int,
     onOpenClock: () -> Unit,
     onLongPress: () -> Unit,
+    showAgenda: Boolean = true,
+    onToggleAgenda: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // 横向きは三列の左に入るので、時計を一回り小さくする（76sp では「20:4..」と切れた）。
@@ -183,7 +185,17 @@ internal fun HomeHero(
             }
             weather?.let { w -> SkyReadout(w, skySize) }
         }
-        NextActionLine(refreshKey = refreshKey, now = now, modifier = Modifier.padding(top = 22.dp))
+        // 予定の行を長押しで伏せ、伏せた札を長押しで戻す（[LayoutConfig.Display.showAgenda]）。
+        if (showAgenda) {
+            NextActionLine(
+                refreshKey = refreshKey,
+                now = now,
+                onLongPress = onToggleAgenda,
+                modifier = Modifier.padding(top = 22.dp),
+            )
+        } else {
+            AgendaVeil(onLongPress = onToggleAgenda, modifier = Modifier.padding(top = 22.dp))
+        }
     }
 }
 
@@ -254,7 +266,7 @@ private fun SkyReadout(w: Weather, size: androidx.compose.ui.unit.TextUnit) {
  * 札は欧文（NOW / NEXT）、中身は和文。今まさに最中のものだけ燠火にする。
  */
 @Composable
-private fun NextActionLine(refreshKey: Int, now: Long, modifier: Modifier = Modifier) {
+private fun NextActionLine(refreshKey: Int, now: Long, onLongPress: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val minute = now / 60_000
     val today by produceState<Pair<List<Appointment>, List<Appointment>>?>(null, refreshKey, minute / 5) {
@@ -289,6 +301,7 @@ private fun NextActionLine(refreshKey: Int, now: Long, modifier: Modifier = Modi
                 interactionSource = interaction,
                 indication = PressIndication.Row,
                 onClick = { AppRepository.openCalendar(context) },
+                onLongClick = onLongPress,
             ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -340,6 +353,42 @@ private fun NextActionLine(refreshKey: Int, now: Long, modifier: Modifier = Modi
     }
 }
 
+/**
+ * 予定を伏せている間の札。**伏せていることだけを小さく示す**——何も無いと、予定が無いのか
+ * 伏せているのか区別できず、戻し方も分からなくなる。長押しで戻す。押せば暦を開く。
+ */
+@Composable
+private fun AgendaVeil(onLongPress: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = PressIndication.Row,
+                onClick = { AppRepository.openCalendar(context) },
+                onLongClick = onLongPress,
+            )
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ObservatoryTag(text = "Next", color = ObservatoryColors.Muted)
+        Spacer(modifier = Modifier.width(10.dp))
+        ObservatoryText(
+            text = "予定を伏せています",
+            color = ObservatoryColors.Muted,
+            size = ObservatoryType.Body,
+            modifier = Modifier.weight(1f),
+        )
+        ObservatoryText(
+            text = "長押しで表示",
+            color = ObservatoryColors.Faint,
+            size = ObservatoryType.Label,
+        )
+    }
+}
+
 private data class Quad(val tag: String, val title: String, val trailing: String, val hot: Boolean)
 
 // ---- 下段 ------------------------------------------------------------------
@@ -348,14 +397,14 @@ private data class Quad(val tag: String, val title: String, val trailing: String
  * 下段。一日の帯と、計器の列。**アプリの台帳の直上**（親指の届く帯）に置く。
  */
 @Composable
-internal fun HomeHorizon(refreshKey: Int, modifier: Modifier = Modifier) {
+internal fun HomeHorizon(refreshKey: Int, showAgenda: Boolean = true, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = ObservatoryDimens.Gutter)
             .padding(bottom = 22.dp),
     ) {
-        DayBand(refreshKey = refreshKey)
+        DayBand(refreshKey = refreshKey, showAgenda = showAgenda)
         Readouts(refreshKey = refreshKey, modifier = Modifier.padding(top = 20.dp))
     }
 }
@@ -369,7 +418,7 @@ internal fun HomeHorizon(refreshKey: Int, modifier: Modifier = Modifier) {
  * - 目盛りは 0・6・12・18・24 時。刻みは三時間ごと。
  */
 @Composable
-private fun DayBand(refreshKey: Int) {
+private fun DayBand(refreshKey: Int, showAgenda: Boolean) {
     val context = LocalContext.current
     val now = rememberNow()
     val minute = now / 60_000
@@ -379,7 +428,13 @@ private fun DayBand(refreshKey: Int) {
     val today by produceState<Pair<List<Appointment>, List<Appointment>>?>(null, refreshKey, minute / 5) {
         value = runCatching { Glance.today(context) }.getOrNull()
     }
-    val dayStart = remember(minute / (60 * 24)) {
+    // ⚠️ 以前は `remember(minute / (60 * 24))` で日の頭を覚えていた。これは **UTC の日**で、
+    // 日本では朝 9 時にしか替わらない——0〜9 時のあいだ前日の 0 時が残り、今の位置が
+    // 24 時を越えて帯の右端に張り付いた（2026-10-10 本人の指摘）。**手元の暦の日**で決める。
+    val localDay = remember(minute) {
+        Calendar.getInstance().apply { timeInMillis = now }.let { it.get(Calendar.YEAR) * 1000 + it.get(Calendar.DAY_OF_YEAR) }
+    }
+    val dayStart = remember(localDay) {
         Calendar.getInstance().apply {
             timeInMillis = now
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
@@ -396,7 +451,8 @@ private fun DayBand(refreshKey: Int) {
     val sunset = hhmm(weather?.sunset)
     // 十二時間を超えるものは「予定」ではなく「期間」（履修登録期間など）。帯に載せると
     // 一日を覆い尽くすので載せない——期間は上段の NOW の行が受け持つ。
-    val events = today?.first.orEmpty().filter { !it.allDay && it.end - it.begin <= 12 * 60 * 60_000L }
+    val events = if (!showAgenda) emptyList() else
+        today?.first.orEmpty().filter { !it.allDay && it.end - it.begin <= 12 * 60 * 60_000L }
     val reveal = rememberReveal()
 
     Column(modifier = Modifier.fillMaxWidth()) {
