@@ -83,6 +83,40 @@ data class LayoutConfig(
     data class Display(
         val iconSize: Int = 24,
         val showLabels: Boolean = true,
+        /**
+         * 像を単色で描くか（2026-09-25）。**既定は単色。**
+         *
+         * > 「アプリアイコンの色が変えれるならデザインを統一させて、かつそのアプリが何かもわかるように」（本人）
+         *
+         * 色とりどりの像が「地と字は 88:12」を最も崩していた。形（ロゴ）は残し、色だけを紙色に揃える。
+         */
+        val monoIcons: Boolean = true,
+        /**
+         * ホームの計器に予定を出すか（2026-10-10）。**既定は出す。**
+         *
+         * > 「ホーム画面上に予定が表示されていますがその予定を非表示にする機能が欲しい」
+         * > 「私が任意のタイミングで隠したい。例えば予定画面を長押しするなどして」（本人）
+         *
+         * ホームは人の目に最も触れる面。伏せると次の行動の行と、一日の帯の予定の棒を出さない
+         * （昼の長さと今の位置は残す）。**予定の行を長押しで伏せ、伏せた札を長押しで戻す**。
+         * 面の設定にも同じ切り替えを置く。
+         */
+        val showAgenda: Boolean = true,
+        /**
+         * 計器盤（左端の面）を横の並びに含めるか。既定は含める。
+         *
+         * > 「ダッシュボードも降水確率と気温の推移しか見ていない」「ホーム画面以外のオンオフ」（本人・2026/11/8）
+         *
+         * 切っても札や設定は消えない。戻せば元の姿で現れる。
+         */
+        val showDashboard: Boolean = true,
+        /** 音の面（右端の面）を横の並びに含めるか。使わない人のために外せる。 */
+        val showMusic: Boolean = true,
+        /**
+         * 計器盤で**伏せる節**の名（[com.yuma.observatorylauncher.ui.Dashboard] の節の題）。
+         * 空なら全部出す。本人は「空」の節だけを見るので、他を伏せられる。
+         */
+        val hiddenDashboardSections: Set<String> = emptySet(),
     )
 
 
@@ -102,7 +136,15 @@ data class LayoutConfig(
             "display",
             JSONObject()
                 .put("iconSize", display.iconSize)
-                .put("showLabels", display.showLabels),
+                .put("showLabels", display.showLabels)
+                .put("monoIcons", display.monoIcons)
+                .put("showAgenda", display.showAgenda)
+                .put("showDashboard", display.showDashboard)
+                .put("showMusic", display.showMusic)
+                .put(
+                    "hiddenDashboardSections",
+                    JSONArray().also { a -> display.hiddenDashboardSections.sorted().forEach(a::put) },
+                ),
         )
         root.put("pageCount", pageCount.coerceAtLeast(1))
         if (frictionApps.isNotEmpty()) {
@@ -193,6 +235,22 @@ data class LayoutConfig(
         }
         return base.copy(sections = sections)
     }
+
+    /**
+     * 節の中の並びを、与えた順に置き直す（引いて並べ替えたとき、離した瞬間に一度だけ）。
+     *
+     * ⚠️ 以前は一区画越えるたびに [movedUp]・[movedDown] を一回ずつ宣言へ書いていた。
+     * 引く一回で世代が十も二十も増え、「元に戻す(60)」になっていた（2026-09-25）。
+     *
+     * [order] に無いもの・節に無いものは無視する。節にあって [order] に無いものは末尾に残す。
+     */
+    fun sectionReordered(title: String, order: List<String>): LayoutConfig = copy(
+        sections = sections.map { section ->
+            if (section.title != title) return@map section
+            val present = order.filter { it in section.items }.distinct()
+            section.copy(items = present + section.items.filterNot { it in present })
+        },
+    )
 
     fun movedUp(packageName: String): LayoutConfig =
         copy(sections = sections.map { it.moved(packageName, -1) })
@@ -498,6 +556,23 @@ data class LayoutConfig(
 
     fun withLabels(show: Boolean): LayoutConfig = copy(display = display.copy(showLabels = show))
 
+    fun withMonoIcons(mono: Boolean): LayoutConfig = copy(display = display.copy(monoIcons = mono))
+
+    fun withAgenda(show: Boolean): LayoutConfig = copy(display = display.copy(showAgenda = show))
+
+    fun withDashboard(show: Boolean): LayoutConfig = copy(display = display.copy(showDashboard = show))
+
+    fun withMusic(show: Boolean): LayoutConfig = copy(display = display.copy(showMusic = show))
+
+    /** 計器盤の節を伏せる／出す。 */
+    fun dashboardSectionToggled(title: String): LayoutConfig = copy(
+        display = display.copy(
+            hiddenDashboardSections = display.hiddenDashboardSections.let {
+                if (title in it) it - title else it + title
+            },
+        ),
+    )
+
 
 
 
@@ -656,6 +731,15 @@ data class LayoutConfig(
                 display = Display(
                     iconSize = display?.optInt("iconSize", 24) ?: 24,
                     showLabels = display?.optBoolean("showLabels", true) ?: true,
+                    monoIcons = display?.optBoolean("monoIcons", true) ?: true,
+                    showAgenda = display?.optBoolean("showAgenda", true) ?: true,
+                    showDashboard = display?.optBoolean("showDashboard", true) ?: true,
+                    showMusic = display?.optBoolean("showMusic", true) ?: true,
+                    hiddenDashboardSections = display?.optJSONArray("hiddenDashboardSections")
+                        ?.let { arr -> (0 until arr.length()).mapNotNull { arr.optString(it) } }
+                        ?.filter { it.isNotBlank() }
+                        ?.toSet()
+                        .orEmpty(),
                 ),
                 pageCount = pageCount,
                 infoTiles = if (root.has("infoTiles")) {

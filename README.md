@@ -1,5 +1,7 @@
 # ObservatoryLauncher
 
+[![test](https://github.com/fromyuma712-eng/observatory-launcher/actions/workflows/test.yml/badge.svg)](https://github.com/fromyuma712-eng/observatory-launcher/actions/workflows/test.yml)
+
 Android向けの自作ホームランチャー（Kotlin / Jetpack Compose）。
 
 ## 設計方針
@@ -30,6 +32,18 @@ Android向けの自作ホームランチャー（Kotlin / Jetpack Compose）。
 ```
 
 Android Studioと同時にビルドする場合、出力先の競合を避けるため `-PcliBuild` を必ず付与する（プロジェクト外の一時ディレクトリへ出力される）。
+
+## 試験
+
+```
+./gradlew testDebugUnitTest
+```
+
+単体試験（`app/src/test`）は、検索の採点・読みの辞書・レイアウトの世代管理・情報カードの集計などを対象とする。push と pull request のたびに GitHub Actions で実行する（[.github/workflows/test.yml](.github/workflows/test.yml)）。試験に使うアプリ名は架空の名前に置き換えてある。
+
+## AI の使用について
+
+このリポジトリのコードの大半は、生成 AI（Anthropic の Claude、OpenAI の Codex）に書かせた。作者は、要求と設計方針（上の「設計方針」）、画面の採否、試験で守る内容を決め、実機（Pixel 8a）で動作を確認した。
 
 ## 技術スタック
 

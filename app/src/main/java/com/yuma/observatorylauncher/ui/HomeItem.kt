@@ -96,7 +96,7 @@ internal fun rowActions(
 internal fun rememberHomeIcon(item: HomeItem, sizePx: Int): ImageBitmap? =
     when (item) {
         is HomeItem.App -> rememberAppIcon(item.entry, sizePx).value
-        is HomeItem.Site -> null
+        is HomeItem.Site -> rememberSiteIcon(item.site, sizePx).value
     }
 
 internal fun openHomeItem(context: Context, item: HomeItem): Boolean =
