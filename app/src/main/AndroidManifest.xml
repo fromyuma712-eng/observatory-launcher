@@ -136,6 +136,21 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
+        <!--
+            ホーム用ウィジェット。純正ランチャーの上に置いて使う。
+            exported は provider の作法。更新要求を受けるだけで、他アプリに渡す情報は無い。
+        -->
+        <receiver
+            android:name=".GlanceWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_glance_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/glance_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

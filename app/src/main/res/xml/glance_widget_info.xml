@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    updatePeriodMillis は OS が 30 分未満へ切り上げる。時刻は TextClock が自走するので、
+    ここで更新されるのは天気と予定だけでよい。タップでも即時に引き直せる。
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_glance_description"
+    android:initialLayout="@layout/widget_glance"
+    android:minWidth="250dp"
+    android:minHeight="170dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="150dp"
+    android:previewLayout="@layout/widget_glance"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="3"
+    android:targetCellWidth="4"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ウィジェットの地。値の正本は ObservatoryColors.Ground（colors.xml の observatory_ground）。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/observatory_ground" />
+    <corners android:radius="24dp" />
+</shape>

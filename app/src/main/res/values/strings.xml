@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">ObservatoryLauncher</string>
+    <string name="widget_glance_label">Observatory 時計</string>
+    <string name="widget_glance_description">時刻・日付・天気・直近の予定三件</string>
 </resources>

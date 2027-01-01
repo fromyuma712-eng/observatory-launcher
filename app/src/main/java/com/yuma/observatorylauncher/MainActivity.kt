@@ -1,12 +1,17 @@
 package com.yuma.observatorylauncher
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.yuma.observatorylauncher.ui.LauncherRoot
 import com.yuma.observatorylauncher.ui.theme.ObservatoryLauncherTheme
 
@@ -19,6 +24,13 @@ class MainActivity : ComponentActivity() {
      * 一覧が出たままになり「戻ると一覧が出る」挙動になる。
      */
     private val homeEpoch = mutableIntStateOf(0)
+
+    /** 画面が消えたら、ロック画面の壁紙を描き直す（[LockPlate]）。次に見えるのは必ず消灯の後である。 */
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            lifecycleScope.launch { LockPlate.refresh(applicationContext) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,12 +51,19 @@ class MainActivity : ComponentActivity() {
         }
 
         applyObservatoryWallpaperIfNeeded(this)
+        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        lifecycleScope.launch { LockPlate.refresh(applicationContext) }
 
         setContent {
             ObservatoryLauncherTheme {
                 LauncherRoot(homeEpoch = homeEpoch.intValue)
             }
         }
+    }
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(screenOff) }
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {

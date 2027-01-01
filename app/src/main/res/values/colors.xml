@@ -5,4 +5,8 @@
       値の正本はui/theme/Color.kt の ObservatoryColors.Ground。変更時は両方直すこと。
     -->
     <color name="observatory_ground">#FF22303C</color>
+    <!-- ホーム用ウィジェット。正本は ObservatoryColors（Paper・EmberText 系）。 -->
+    <color name="widget_paper">#FFE7E4DE</color>
+    <color name="widget_muted">#FF9FA8B0</color>
+    <color name="widget_ember">#FFE4572E</color>
 </resources>
