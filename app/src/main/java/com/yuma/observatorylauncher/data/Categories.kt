@@ -87,7 +87,7 @@ object Categories {
             group = "学び",
             packages = listOf(
                 "duolingo", "anki", "quizlet", "kahoot", "obsidian", "notion",
-                "classroom", "moodle", "manaba", "kansai-u", "toeic", "eiken",
+                "classroom", "moodle", "manaba", "toeic", "eiken",
                 "dictionary", "weblio", "jisho", "scholar", "arxiv",
             ),
             labels = listOf("辞書", "単語", "学習", "英会話", "講義", "大学", "図書"),
